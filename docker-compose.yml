@@ -1,0 +1,31 @@
+services:
+  mongo_amm:
+    image: mongo:6.0
+    container_name: mongo_amm
+    restart: always
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: example
+      MONGO_INITDB_DATABASE: amm_db
+    volumes:
+      - ./mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--username", "root", "--password", "example", "--authenticationDatabase", "admin", "--eval", "db.adminCommand({ ping: 1 })"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  amm_api:
+    build: .
+    container_name: amm_api
+    restart: always
+    ports:
+      - "8000:8000"
+    depends_on:
+      mongo_amm:
+        condition: service_healthy
+    environment:
+      MONGO_URI: "mongodb://amm_user:amm_pass@mongo_amm:27017/amm_db?authSource=amm_db"
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
